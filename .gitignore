@@ -1,0 +1,33 @@
+# Environment and credentials
+.env
+.env.*
+!.env.example
+rclone.conf
+*.pem
+*.key
+credentials.json
+token.json
+
+# Local data
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+data/
+uploads/
+backups/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.venv*/
+venv/
+.pytest_cache/
+
+# Operating systems and IDEs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
