@@ -1,0 +1,26 @@
+.data-tools {
+  margin: 20px 0;
+}
+
+.data-tools h3 {
+  margin: 0 0 8px;
+}
+
+.data-tools > p:first-of-type {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.data-tools .field input[type="file"] {
+  padding: 8px;
+  font-size: 12px;
+}
+
+.data-tools form {
+  margin-top: 16px;
+}
+
+.data-tools .secondary {
+  border: 1px solid var(--line);
+}
