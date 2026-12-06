@@ -1,0 +1,13 @@
+.analytics-subtabs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;margin-bottom:14px;scrollbar-width:thin}
+.analytics-subtab{flex:0 0 auto;min-height:40px;padding:9px 15px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--dark);font:inherit;font-weight:650;cursor:pointer}
+.analytics-subtab:hover{border-color:var(--green)}
+.analytics-subtab.active{border-color:var(--green);background:var(--green);color:#fff}
+.analytics-subtab:focus-visible{outline:3px solid #acd1b8;outline-offset:2px}
+#analytics-overview-panel{display:grid;gap:14px}
+#analytics-overview-panel.hidden,#category-detail.hidden{display:none!important}
+#category-list .category-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+#category-list .category-label{display:flex;align-items:center;gap:9px;min-width:0;border:0;background:transparent;color:var(--dark);font:inherit;text-align:left;cursor:pointer}
+#category-list .category-label:hover span:last-child{text-decoration:underline}
+#category-list .category-row strong{white-space:nowrap}
+#category-budget-chart{max-height:430px}
+@media(max-width:520px){.analytics-subtab{padding:8px 12px;font-size:13px}}

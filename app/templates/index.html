@@ -2,94 +2,82 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#176b53">
-  <title data-i18n="page-title">Beleg-Kompass</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261129-data1">
-  <link rel="stylesheet" href="/static/data-tools.css?v=20261129-data1">
+  <title>Ausgaben-Kompass</title>
+  <link rel="stylesheet" href="/static/tracker.css?v=1">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
-  <script id="categories" type="application/json">{{ categories|tojson }}</script>
-  <script src="/static/app.js?v=20261129-data1" defer></script>
+  <script src="/static/tracker.js?v=1" defer></script>
 </head>
 <body>
-  <header class="topbar">
-    <div><p class="eyebrow" data-i18n="tagline">DEIN HAUSHALTSBUDGET</p><h1 data-i18n="page-title">Beleg-Kompass</h1></div>
-    <div class="language-picker" role="group" aria-label="Sprache auswählen" data-i18n-aria-label="language-selector">
-      <button class="language-button" type="button" data-language="de" aria-label="Deutsch" aria-pressed="true" title="Deutsch">
-        <span class="language-flag flag-de" aria-hidden="true"></span>
-      </button>
-      <button class="language-button" type="button" data-language="en" aria-label="English" aria-pressed="false" title="English">
-        <span class="language-flag flag-uk" aria-hidden="true"></span>
-      </button>
-    </div>
-    <span class="leaf" aria-hidden="true">€</span>
-  </header>
-  <nav class="tabs" aria-label="Hauptnavigation" data-i18n-aria-label="navigation">
-    <button class="tab active" data-view="upload"><span data-i18n="tab-upload">＋ Beleg erfassen</span></button>
-    <button class="tab" data-view="analytics"><span data-i18n="tab-analytics">◔ Auswertung</span></button>
-    <button class="tab" data-view="history"><span data-i18n="tab-history">▤ Verlauf</span></button>
+  <header class="topbar"><div><p class="eyebrow">PRIVAT &amp; LOKAL</p><h1>Ausgaben-Kompass</h1></div><span class="brand-mark" aria-hidden="true">€</span></header>
+  <nav class="tabs" aria-label="Hauptnavigation">
+    <button class="tab active" data-view="capture">＋ Erfassen</button>
+    <button class="tab" data-view="analytics">◔ Auswertung</button>
+    <button class="tab" data-view="history">▤ Verlauf</button>
+    <button class="tab" data-view="categories">◉ Kategorien</button>
   </nav>
   <main>
-    <section id="upload-view" class="view active">
-      <div class="intro"><p class="eyebrow" data-i18n="upload-eyebrow">EINKAUF ERFASSEN</p><h2 data-i18n="upload-title">Dein Beleg, ganz einfach.</h2><p data-i18n="upload-description">Wähle ein oder mehrere Bilder oder eine PDF-Datei desselben Belegs aus. Prüfe danach alle erkannten Angaben.</p></div>
-      <form id="upload-form" class="upload-card">
-        <label class="file-picker" id="drop-zone" for="receipt-file" tabindex="0" role="button" aria-label="Belegdateien auswählen oder hier ablegen" data-i18n-aria-label="drop-label">
-          <span class="camera-icon">▧</span><strong data-i18n="choose-files">Belegdateien auswählen</strong>
-          <span data-i18n="drop-description">JPG, PNG oder PDF – mehrere Dateien für einen Beleg</span>
-          <span class="drop-hint" data-i18n="drop-hint">Dateien hierher ziehen und ablegen</span>
-        </label>
-        <input id="receipt-file" name="files" type="file" accept=".jpg,.jpeg,.png,.pdf" multiple required>
-        <div id="selected-files" class="selected-files hidden" aria-live="polite">
-          <strong id="selected-files-count"></strong>
-          <div id="selected-files-list" class="selected-files-list"></div>
-        </div>
-        <button class="primary" type="submit"><span data-i18n="read-receipt">Beleg auslesen</span><span aria-hidden="true">→</span></button>
-        <button id="manual-entry" class="secondary" type="button" data-i18n="manual-entry">Beleg manuell erfassen</button>
+    <section id="capture-view" class="view active">
+      <div class="intro"><p class="eyebrow">BELEG ODER MANUELL</p><h2>Neue Ausgabe erfassen</h2><p>Foto aufnehmen, erkannte Daten prüfen oder die Ausgabe direkt eintragen.</p></div>
+      <form id="upload-form" class="card upload-card">
+        <label class="file-picker" for="receipt-file"><span class="camera-icon">▧</span><strong>Beleg fotografieren oder auswählen</strong><span>Bild wird vor der Analyse verkleinert und komprimiert.</span></label>
+        <input id="receipt-file" name="file" type="file" accept="image/*" capture="environment">
         <p id="upload-status" class="status" role="status"></p>
+        <button class="primary" type="submit">Beleg analysieren</button>
+        <p class="field-hint">Die KI liest nur Zahlungsempfänger, Leistung, Datum und Endkosten. Die Kategorie wählst du selbst.</p>
       </form>
-      <section id="review-panel" class="card hidden" aria-live="polite">
-        <div class="section-heading"><div><p class="eyebrow" data-i18n="review-eyebrow">BITTE PRÜFEN</p><h2 data-i18n="review-title">Angaben kontrollieren</h2></div></div>
-        <p id="mismatch-warning" class="warning hidden"></p>
-        <form id="review-form">
+      <section class="card entry-card">
+        <div class="section-heading"><div><p class="eyebrow">PRÜFEN &amp; SPEICHERN</p><h2 id="entry-title">Manuelle Erfassung</h2></div></div>
+        <form id="expense-form">
+          <label class="field"><span>Zahlungsempfänger</span><input id="recipient" maxlength="160" autocomplete="organization" required></label>
+          <label class="field"><span>Leistung</span><input id="service" maxlength="200" required></label>
+          <label class="field"><span>Datum</span><input id="expense-date" type="date" required></label>
+          <label class="field"><span>Kosten (Endkosten in €)</span><input id="cost" type="number" step="0.01" inputmode="decimal" required></label>
+          <label class="field"><span>Kategorie</span><select id="category-select" required><option value="">Kategorie auswählen</option></select></label>
+          <button id="quick-category" class="quiet" type="button">＋ Neue Kategorie</button>
           <input id="draft-id" type="hidden">
-          <label class="field"><span data-i18n="shop">Geschäft</span><input id="shop" maxlength="120" list="shop-suggestions" required><span class="field-hint" data-i18n="shop-hint">Korrigiere den Namen bei Bedarf. Die Korrektur wird für künftige Belege gelernt.</span><datalist id="shop-suggestions"></datalist></label>
-          <label class="field"><span data-i18n="receipt-date">Einkaufsdatum</span><input id="receipt-date" type="date" required></label>
-          <div class="items-heading"><h3 data-i18n="items">Artikel</h3><button id="add-item" class="quiet" type="button" data-i18n="add-item">＋ Artikel</button></div>
-          <div id="items-list"></div>
-          <div class="sum-line"><span data-i18n="item-total">Summe der Artikel</span><strong id="calculated-total">0,00 €</strong></div>
-          <button class="primary" type="submit"><span class="button-label" data-i18n="save-receipt">Bestätigen &amp; speichern</span><span aria-hidden="true">→</span></button>
-          <button id="cancel-draft" class="secondary" type="button" data-i18n="discard-draft">Entwurf verwerfen</button>
           <p id="review-status" class="status" role="status"></p>
+          <div class="button-row"><button class="primary" type="submit">Bestätigen &amp; Speichern</button><button id="cancel-entry" class="secondary" type="button">Abbrechen</button></div>
         </form>
       </section>
     </section>
+
     <section id="analytics-view" class="view hidden">
-      <div class="intro"><p class="eyebrow" data-i18n="analytics-eyebrow">DEIN ÜBERBLICK</p><h2 data-i18n="analytics-title">Wohin geht dein Geld?</h2><p data-i18n="analytics-description">Deine Ausgaben – übersichtlich nach Zeit, Geschäft und Kategorie.</p></div>
-      <label class="field compact"><span data-i18n="period">Zeitraum</span>
-        <select id="months"><option value="3" data-i18n="last-3-months">Letzte 3 Monate</option><option value="6" data-i18n="last-6-months">Letzte 6 Monate</option><option value="12" data-i18n="last-12-months">Letzte 12 Monate</option><option value="1" data-i18n="last-month">Letzter Monat</option></select>
-      </label>
-      <div class="total-card"><span data-i18n="total-spending">GESAMTAUSGABEN</span><strong id="grand-total">0,00 €</strong></div>
-      <article class="card chart-card"><h3 data-i18n="spending-over-time">Ausgaben im Zeitverlauf</h3><canvas id="monthly-chart" aria-label="Monatliche Ausgaben" data-i18n-aria-label="monthly-spending"></canvas></article>
-      <article class="card chart-card"><h3 data-i18n="spending-by-shop">Ausgaben nach Geschäft</h3><canvas id="shop-chart" aria-label="Ausgaben nach Geschäft" data-i18n-aria-label="spending-by-shop"></canvas><div id="shop-table"></div></article>
-      <article class="card chart-card"><h3 data-i18n="spending-by-category">Ausgaben nach Kategorie</h3><canvas id="category-chart" aria-label="Ausgaben nach Kategorie" data-i18n-aria-label="spending-by-category"></canvas><div id="category-table"></div></article>
-    </section>
-    <section id="history-view" class="view hidden">
-      <div class="intro"><p class="eyebrow" data-i18n="history-eyebrow">DEINE EINKÄUFE</p><h2 data-i18n="history-title">Belegverlauf</h2><p data-i18n="history-description">Alle gespeicherten Belege und ihre Einzelposten.</p></div>
-      <section class="card data-tools">
-        <h3 data-i18n="data-tools-title">Datenbank</h3>
-        <p data-i18n="data-tools-description">Datenbank sichern oder eine Sicherungsdatei importieren. Beim Import wird die aktuelle Datenbank vorher gesichert.</p>
-        <button id="export-database" class="quiet" type="button" data-i18n="export-database">Datenbank exportieren</button>
-        <form id="import-database-form">
-          <label class="field"><span data-i18n="import-database-file">Sicherungsdatei importieren</span><input id="database-file" type="file" accept=".sqlite,.sqlite3,.db" required></label>
-          <button class="secondary" type="submit" data-i18n="import-database">Datenbank importieren</button>
-        </form>
-        <p id="database-status" class="status" role="status"></p>
+      <div class="intro"><p class="eyebrow">AUSGABEN VERSTEHEN</p><h2>Auswertung</h2><p>Budgets und Kategorien – mit Prüfung bis in die einzelnen Belege.</p></div>
+      <section class="card range-card">
+        <label class="field"><span>Zeitraum</span><select id="period-type"><option value="months">Letzte X Monate</option><option value="ytd">YTD (seit 1. Januar)</option><option value="month">Einzelmonat</option></select></label>
+        <label class="field" id="months-wrap"><span>Monate (1–12)</span><input id="months" type="number" min="1" max="12" value="3"></label>
+        <label class="field hidden" id="year-wrap"><span>Jahr</span><input id="selected-year" type="number" min="1900" max="2200"></label>
+        <div id="month-controls" class="month-controls hidden"><button id="previous-month" class="secondary" type="button" aria-label="Vorheriger Monat">←</button><label class="field"><span>Monat</span><input id="selected-month" type="month"></label><button id="next-month" class="secondary" type="button" aria-label="Nächster Monat">→</button></div>
+        <button id="refresh-analytics" class="secondary" type="button">Auswertung anzeigen</button>
       </section>
-      <div id="history-list" class="history-list"></div>
-      <p id="history-empty" class="empty hidden" data-i18n="history-empty">Noch keine Belege gespeichert.</p>
+      <div class="total-card"><span>GESAMTAUSGABEN IM ZEITRAUM</span><strong id="grand-total">0,00 €</strong><small id="budget-period-note"></small></div>
+      <div class="analytics-subtabs" role="tablist"><button class="analytics-subtab active" data-panel="overview-panel" role="tab">Übersicht</button><button class="analytics-subtab" data-panel="detail-panel" role="tab">Kategorie-Details</button></div>
+      <section id="overview-panel" class="analytics-panel">
+        <article class="card chart-card"><h3>Ausgaben und Budget pro Kategorie</h3><canvas id="budget-chart" aria-label="Budgetbalken nach Kategorie"></canvas></article>
+        <article class="card chart-card"><h3>Verteilung nach Kategorie</h3><canvas id="category-chart" aria-label="Ausgaben nach Kategorie"></canvas><div id="category-legend" class="legend-list"></div></article>
+        <article class="card"><h3>Kategorien-Zusammenfassung</h3><div id="category-summary" class="summary-list"></div></article>
+      </section>
+      <section id="detail-panel" class="analytics-panel hidden">
+        <label class="field"><span>Kategorie auswählen</span><select id="detail-category"><option value="">Kategorie auswählen</option></select></label>
+        <div id="category-detail"></div>
+      </section>
     </section>
-    <div id="toast" class="toast" role="status"></div>
+
+    <section id="history-view" class="view hidden">
+      <div class="intro"><p class="eyebrow">ALLE EINTRÄGE</p><h2>Ausgaben-Verlauf</h2><p>Gespeicherte Einträge bearbeiten oder vollständig löschen.</p></div>
+      <section class="card data-tools"><h3>Datensicherung</h3><p>Lokale SQLite-Datei exportieren oder eine Sicherung importieren.</p><div class="button-row"><button id="export-database" class="secondary" type="button">Datenbank exportieren</button><label class="file-button">Datenbank importieren<input id="database-file" type="file" accept=".sqlite,.sqlite3,.db"></label></div><p id="database-status" class="status"></p></section>
+      <div id="history-list" class="history-list"></div><p id="history-empty" class="empty hidden">Noch keine Ausgaben gespeichert.</p>
+    </section>
+
+    <section id="categories-view" class="view hidden">
+      <div class="intro"><p class="eyebrow">NUR DEINE KATEGORIEN</p><h2>Kategorien verwalten</h2><p>Eigene Farben und optionale Monatsbudgets einrichten.</p></div>
+      <section class="card"><form id="category-form"><input id="category-id" type="hidden"><label class="field"><span>Kategoriename</span><input id="category-name" maxlength="80" required></label><div class="color-picker"><div><span class="field-label">Farbrad</span><canvas id="color-wheel" width="220" height="220" aria-label="Interaktives Farbrad"></canvas></div><label class="field"><span>Hex-Farbe</span><input id="category-color" type="color" value="#557A95"><input id="category-hex" value="#557A95" pattern="#[0-9A-Fa-f]{6}" maxlength="7" aria-label="Hex-Farbcode"></label></div><label class="field"><span>Monatsbudget (€), optional</span><input id="category-budget" type="number" min="0" step="0.01" inputmode="decimal"></label><div class="button-row"><button id="save-category" class="primary" type="submit">Kategorie speichern</button><button id="reset-category" class="secondary" type="button">Leeren</button></div><p id="category-status" class="status" role="status"></p></form></section>
+      <div id="categories-list" class="summary-list"></div>
+    </section>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </main>
-  <footer data-i18n="footer">Deine Belege bleiben auf deinem eigenen Server.</footer>
+  <footer>Alle Daten und Belegbilder bleiben auf deinem eigenen Server.</footer>
 </body>
 </html>

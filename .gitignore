@@ -31,3 +31,5 @@ venv/
 Thumbs.db
 .idea/
 .vscode/
+.fleet/
+*.iml

@@ -1,26 +1,27 @@
-# Receipt Compass
+# Self-Hosted Beleg- und Ausgaben-Tracker
 
-A self-hosted, mobile-friendly grocery receipt tracker. It runs with FastAPI on a Raspberry Pi or Windows PC, uses SQLite without a separate database server, and can optionally read receipts with the Gemini API.
+Mobile-first-Webanwendung für private Belege und Ausgaben. FastAPI und SQLite laufen lokal auf Windows oder auf einem Raspberry Pi 5 mit 64-bit Raspberry Pi OS; Belege können manuell oder mit optionaler Gemini-Erkennung erfasst werden.
 
-## Features and architecture
+## Architektur und Funktionen
 
-- `app/main.py`: FastAPI web server, REST API, optional PIN authentication, and scheduled cleanup.
-- `app/receipts.py`: image orientation, JPEG compression, Gemini structured output, shop normalization, and total validation.
-- `app/database.py`: SQLite schema, receipt and item storage, shop aliases, and spending analytics.
-- `app/maintenance.py`: cross-platform SQLite backups and cleanup of expired receipt images.
-- `app/templates/` and `app/static/`: mobile-friendly web interface with client-side Chart.js visualizations.
+- `app/main.py`: FastAPI-Webserver, JSON-API, optionale PIN-Authentifizierung und tägliche Bereinigung.
+- `app/database.py`: SQLite-Schema mit ausschließlich `categories` und `expenses`, idempotente Migration älterer Tabellen und Auswertungsabfragen.
+- `app/receipts.py`: EXIF-Korrektur, Bildskalierung auf maximal 1600 Pixel, JPEG-Komprimierung und Gemini Structured Outputs.
+- `app/shops.py`: Normalisierung bekannter Zahlungsempfänger und automatisch vorausgefüllte Leistungen.
+- `app/maintenance.py`: portable SQLite-Backups über `Connection.backup()` sowie Bereinigung abgelaufener Bilder.
+- `app/templates/` und `app/static/`: responsives Frontend; Chart.js rendert alle Diagramme im Browser des Smartphones.
 
-Receipts can be created by uploading up to 10 JPG/PNG images and/or PDF files, with a maximum of 10 pages per receipt. Select files or drag and drop them into the upload area. PDF pages are rendered with PyMuPDF. All pages are analyzed together as a single receipt, and the saved image is a combined JPEG. The default total upload limit is 12 MB and can be changed with `MAX_UPLOAD_BYTES`. Pages are resized to at most 1600 pixels and compressed as JPEG before analysis. Extracted details are held in memory as a temporary draft (60 minutes by default). The image and database record are saved only after confirmation; unconfirmed drafts do not create temporary files or database rows.
+Jeder Eintrag besteht aus Kategorie, Zahlungsempfänger, Leistung, Datum und Endkosten. Es gibt weder Unterkategorien noch Einzelartikel. Kategorien sind vollständig nutzerdefiniert und enthalten eine Farbrad-Farbe sowie ein optionales Monatsbudget. Beim Löschen einer verwendeten Kategorie muss die Zuordnung ausdrücklich auf „Unkategorisiert“ gesetzt werden.
 
-The interface supports German and English, selected using the German and UK flag buttons. All interface text, categories, history, and analytics labels are translated. The selected language is stored locally in the browser.
+Die Beleg-KI liefert ausschließlich `recipient_raw`, `date`, `total_cost` und `suggested_service`; sie erkennt keine Kategorie und keine Artikel. Das Prüf- und Zuordnungsformular erlaubt Korrekturen vor dem Speichern. Der normalisierte Empfänger steuert bekannte Leistungszuordnungen (zum Beispiel REWE → „Lebensmitteleinkauf“, Entega → „Energie & Internet“, DM → „Drogerie“). Unbekannte Empfänger behalten den KI-Vorschlag, den Nutzer jederzeit ändern können. Eigene Varianten und Mappings können mit `RECIPIENT_ALIASES` beziehungsweise `RECIPIENT_SERVICE_MAP` als JSON-Objekte in `.env` ergänzt werden.
 
-If a shop name is corrected during review, the original recognized name is saved as an alias for the confirmed shop. Future receipts will use the saved alias, and known shops are offered as suggestions. The alias is saved only when the receipt is confirmed. Categories are stored canonically in German: Produce, Dairy & Eggs, Meat & Fish, Bakery, Pantry, Snacks & Sweets, Beverages, Household & Cleaning, Personal Care, Deposits & Discounts, and Other. Existing English category names are migrated on database initialization. The application is designed for a single Uvicorn worker because drafts are held in process memory.
+Die Auswertung hat die Untertabs „Übersicht“ und „Kategorie-Details“. Zeitraumfilter unterstützen 1–12 letzte Monate, YTD und beliebige historische Einzelmonate. Monatsbudgets werden über den Zeitraum skaliert: Monatsansicht ×1, X-Monatsansicht ×X, YTD mit den abgelaufenen Monaten des gewählten Jahres. Budgetbalken zeigen den Anteil bis zum Budget grün und nur die Überschreitung rot; Kategorien ohne Budget sind vollständig grün und als „Kein Budget“ markiert. Tortendiagramm-Legenden und Tooltips enthalten Euro-Betrag und Prozentanteil. Kategorie-Details enthalten Aufschlüsselungen nach Zahlungsempfänger und Leistung, zeitlichen Verlauf und eine Belegtabelle mit Vorschau, Bearbeiten und Löschen.
 
-Items can also be added manually without an image. In the History view, export the database to a SQLite file or import a previous export. Import replaces the current database only after a backup has been created in the configured backups directory. Database files do **not** include receipt images; image files must be backed up separately if needed. Images are stored and cleaned up based on `added_at` (UTC), not the printed receipt date. When an image expires, its database path is cleared while the receipt, items, and analytics remain.
+Hochgeladene Fotos und PDF-Seiten werden als temporärer Arbeitsspeicher-Entwurf gehalten; Bilddatei und Datenbankeintrag werden erst nach „Bestätigen & Speichern“ angelegt. Mehrseitige Belege können über bis zu 10 Seiten eingereicht werden. `MAX_UPLOAD_BYTES` begrenzt die Uploadgröße (Standard 12 MiB). Das Programm ist für einen Uvicorn-Worker ausgelegt, da Entwürfe im Prozessspeicher liegen.
 
-## Run locally on Windows
+## Lokale Einrichtung unter Windows
 
-Requirements: Python 3.11 or newer. In PowerShell, from the project directory:
+Voraussetzung ist Python 3.11 oder neuer. PowerShell im Projektverzeichnis:
 
 ```powershell
 py -3.11 -m venv .venv
@@ -30,53 +31,53 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Set `GEMINI_API_KEY` in `.env`. The application starts without an API key, but receipt recognition requires a valid key. The default model is `gemini-3.5-flash-lite`. If an existing `.env` contains `GEMINI_MODEL=gemini-2.0-flash`, update it to `gemini-3.5-flash-lite`. Optionally, set `APP_PIN` to protect the site with HTTP Basic Auth (username `receipt`, password is the configured PIN).
+Trage einen Gemini-Schlüssel in `.env` als `GEMINI_API_KEY` ein, um die optionale KI-Erkennung zu aktivieren. Der Standard ist `GEMINI_MODEL=gemini-3.5-flash-lite`; der Modellname kann serverseitig angepasst werden. Ohne API-Schlüssel funktionieren manuelle Eingabe, Kategorien, Verlauf und Auswertung weiterhin. Für Zugriff im lokalen Netz kann `APP_PIN` gesetzt werden; die HTTP-Basic-Auth verwendet den Benutzernamen `receipt` und den PIN als Passwort.
+
+Starte den Server in Terminal 1:
 
 ```powershell
 uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+Führe die Tests in Terminal 2 aus:
+
+```powershell
 pytest
 ```
 
-Open `http://localhost:8000`. To access it from a phone on the same Wi-Fi network, find the PC's local IP address and open `http://<PC-IP>:8000`. The Windows firewall and router must permit local network access.
+Öffne `http://localhost:8000`. Für ein Smartphone im selben WLAN öffne `http://<IP-DES-PC>:8000`; Windows-Firewall und Router müssen den lokalen Zugriff erlauben.
 
-## Raspberry Pi 5 (64-bit Raspberry Pi OS)
+## Raspberry Pi 5 (Raspberry Pi OS 64-bit)
 
 ```bash
 sudo apt update
 sudo apt install -y python3 python3-venv python3-pip
-mkdir -p ~/receipt-tracker
-cd ~/receipt-tracker
-# Copy the project files here or clone your repository.
+mkdir -p ~/ausgaben-tracker
+cd ~/ausgaben-tracker
+# Projektdateien klonen oder auf den Pi kopieren
 python3 -m venv .venv
 source .venv/bin/activate
-pip install --upgrade pip
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 cp .env.example .env
 nano .env
+chmod 600 .env
 ```
 
-Set at least `GEMINI_API_KEY`, and optionally `APP_PIN`; secure the file with `chmod 600 .env`. Start the application for a test run:
+Setze bei Bedarf `GEMINI_API_KEY` und `APP_PIN`. Vor dem dauerhaften Betrieb zuerst `pytest` und anschließend den Dienst starten. Im WLAN erreichst du die App unter `http://<PI-IP>:8000`.
 
-```bash
-source .venv/bin/activate
-uvicorn app.main:app --host 0.0.0.0 --port 8000
-pytest
-```
-
-Find the Pi's IP address with `hostname -I`, then open `http://<PI-IP>:8000` from a phone on the same Wi-Fi network.
-
-To start the service automatically, create `/etc/systemd/system/receipt-tracker.service` (replace `pi` if your Linux user is different):
+Beispiel für `/etc/systemd/system/ausgaben-tracker.service` (Benutzer und Pfade anpassen):
 
 ```ini
 [Unit]
-Description=Self-hosted grocery receipt tracker
+Description=Self-hosted Beleg- und Ausgaben-Tracker
 After=network.target
 
 [Service]
 User=pi
-WorkingDirectory=/home/pi/receipt-tracker
-EnvironmentFile=/home/pi/receipt-tracker/.env
-ExecStart=/home/pi/receipt-tracker/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+WorkingDirectory=/home/pi/ausgaben-tracker
+EnvironmentFile=/home/pi/ausgaben-tracker/.env
+ExecStart=/home/pi/ausgaben-tracker/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
 Restart=on-failure
 RestartSec=5
 UMask=0077
@@ -85,54 +86,52 @@ UMask=0077
 WantedBy=multi-user.target
 ```
 
-Enable the service:
-
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now receipt-tracker
-sudo systemctl status receipt-tracker
+sudo systemctl enable --now ausgaben-tracker
+sudo systemctl status ausgaben-tracker
 ```
 
-## Backups and image cleanup
+## Backups und Bildaufbewahrung
 
-SQLite backups use the native `Connection.backup()` API and can be created on any supported platform:
+Backups der SQLite-Datenbank und Bildbereinigung lassen sich plattformübergreifend ausführen:
 
-```bash
+```powershell
 python -m app.maintenance backup
 python -m app.maintenance cleanup-images
 ```
 
-Backups are stored in `backups/` by default; `BACKUP_KEEP` limits the number of local backups (14 by default). To optionally copy backups with rclone, install and configure rclone separately, set a value such as `RCLONE_REMOTE=gdrive:receipt-tracker`, and configure the remote for the service user. The backup command transfers new backups with `rclone copyto`; never store credentials or rclone configuration in the repository.
+Unter Linux dieselben Befehle mit der virtuellen Umgebung ausführen. Backups liegen standardmäßig in `backups/`; `BACKUP_KEEP=14` begrenzt die Rotation. Ein optionaler `RCLONE_REMOTE` (z. B. `gdrive:ausgaben-tracker`) kopiert neue Backups mit `rclone copyto` in ein konfiguriertes Remote. Rclone muss für denselben Dienstbenutzer eingerichtet sein; Zugangsdaten und `rclone.conf` gehören niemals ins Repository.
 
-The server does not clean up images immediately at startup; cleanup runs daily afterward. Alternatively, schedule it externally. Example cron jobs for daily backup and cleanup (adjust paths as needed):
+Der App-interne Bereinigungslauf startet täglich. Bilder älter als `IMAGE_RETENTION_DAYS` (Standard 365 Tage, gemessen ab `added_at`) werden gelöscht und ihr `image_file_path` geleert; die Ausgaben- und Auswertungsdaten bleiben erhalten. Alternativ können beide CLI-Aufgaben täglich extern geplant werden, zum Beispiel über `crontab -e`:
 
 ```cron
-15 2 * * * cd /home/pi/receipt-tracker && /home/pi/receipt-tracker/.venv/bin/python -m app.maintenance backup
-30 2 * * * cd /home/pi/receipt-tracker && /home/pi/receipt-tracker/.venv/bin/python -m app.maintenance cleanup-images
+15 2 * * * cd /home/pi/ausgaben-tracker && /home/pi/ausgaben-tracker/.venv/bin/python -m app.maintenance backup
+30 2 * * * cd /home/pi/ausgaben-tracker && /home/pi/ausgaben-tracker/.venv/bin/python -m app.maintenance cleanup-images
 ```
 
-`IMAGE_RETENTION_DAYS` controls image retention (365 days by default). `DATABASE_PATH`, `RECEIPTS_DIR`, and `BACKUPS_DIR` can point to other local directories.
+Ein SQLite-Backup enthält keine Belegbilder. Sichere `data/receipts/` separat, wenn Bilder länger als die automatische Aufbewahrungszeit erhalten bleiben sollen. Speicherorte sind mit `DATABASE_PATH`, `RECEIPTS_DIR` und `BACKUPS_DIR` konfigurierbar.
 
 ## Tests
 
-The standard tests need neither internet access nor a real Gemini API key:
+Die Standardtests benötigen weder Internetzugang noch einen echten Gemini-Schlüssel. Der Gemini-Aufruf wird in Tests gemockt; getestet werden unter anderem Bildkomprimierung, strukturierte Felder, Kategorien, Hex-Farben, Budgets, Aggregationen, historische Zeiträume, Migration, sichere Löschung, Bildbereinigung und SQLite-Backup:
 
-```bash
+```powershell
 pytest
 ```
 
-The live smoke test is excluded by default. With a valid `GEMINI_API_KEY` in `.env`, it can be run separately:
+Der separate Live-Test ist standardmäßig ausgeschlossen und erfordert einen echten `GEMINI_API_KEY`:
 
-```bash
+```powershell
 pytest -m live
 ```
 
-## GitHub security checklist
+## GitHub-Sicherheitscheckliste
 
-Before pushing:
+Vor jedem `git push`:
 
-1. Check that `.env` is not tracked: `git status --short`.
-2. Verify the ignore rule: `git check-ignore -v .env`.
-3. Check staged files and commits for API keys, local databases, receipt images, backups, and credentials.
+1. `git status --short` prüfen.
+2. Mit `git check-ignore -v .env` sicherstellen, dass `.env` ignoriert wird.
+3. Gestagte Änderungen auf API-Schlüssel, Secrets, Datenbanken, Belegbilder, Backups und Zugangsdaten prüfen.
 
-Only `.env.example` with placeholders belongs in the repository. API keys are read server-side from environment variables or `.env`; they are never rendered into templates or returned in API responses.
+Nur `.env.example` mit Platzhaltern wird versioniert. `GEMINI_API_KEY` und `APP_PIN` werden ausschließlich serverseitig aus `.env` oder Umgebungsvariablen gelesen und nie in HTML oder API-Antworten ausgegeben.

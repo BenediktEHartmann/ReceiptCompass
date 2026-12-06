@@ -1,13 +1,18 @@
 from __future__ import annotations
 
 from datetime import date
+import io
 import sqlite3
+import sys
+import types
 
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from app import main
 from app.config import Settings
-from app.database import initialize_database, insert_receipt
+from app.database import add_category, initialize_database, insert_expense
+from app.receipts import ReceiptExtraction
 
 
 def configure(monkeypatch, settings):
@@ -327,3 +332,226 @@ def test_invalid_database_import_does_not_replace_database(monkeypatch, settings
         assert response.status_code == 400
         assert [receipt["shop"] for receipt in client.get("/api/receipts").json()] == ["Keep this"]
         assert not settings.backups_dir.exists()
+
+
+def test_upload_review_confirm_history_and_delete(monkeypatch, settings):
+    configure(monkeypatch, settings)
+    category_id = add_category("Erstattungen", "#2366A8", 50, settings.database_path)["category_id"]
+    monkeypatch.setattr(main, "extract_receipt", lambda *_: (
+        b"compressed-jpeg", {"recipient_raw": "REWE Markt GmbH", "date": None,
+                              "total_cost": -0.5, "suggested_service": "Einkauf"}
+    ))
+    with TestClient(main.app) as client:
+        response = client.post("/api/drafts", files={"file": ("receipt.jpg", b"image", "image/jpeg")})
+        assert response.status_code == 200
+        draft = response.json()
+        assert draft["recipient"] == "REWE"
+        assert draft["service"] == "Lebensmitteleinkauf"
+        assert draft["date"] is None
+        assert draft["cost"] == -0.5
+        assert client.get("/api/expenses").json() == []
+        assert list(settings.receipts_dir.iterdir()) == []
+
+        saved = client.post(f"/api/drafts/{draft['draft_id']}/confirm", json={
+            "recipient": draft["recipient"], "service": draft["service"],
+            "date": date.today().isoformat(), "cost": -0.5, "category_id": category_id,
+        })
+        assert saved.status_code == 200
+        expense_id = saved.json()["expense_id"]
+        row = client.get("/api/expenses").json()[0]
+        assert row["cost"] == -0.5 and row["image_available"]
+        assert "image_file_path" not in row
+        assert client.get(f"/api/expenses/{expense_id}/image").content == b"compressed-jpeg"
+        assert client.get("/api/analytics?period=months&months=12").json()["grand_total"] == -0.5
+        assert client.delete(f"/api/expenses/{expense_id}").status_code == 200
+        assert client.get("/api/expenses").json() == []
+        assert list(settings.receipts_dir.iterdir()) == []
+
+
+def test_invalid_upload_analytics_range_and_api_key_not_leaked(monkeypatch, settings):
+    configure(monkeypatch, settings)
+    with TestClient(main.app) as client:
+        assert client.post("/api/drafts", files={"file": ("receipt.txt", b"no", "text/plain")}).status_code == 415
+        assert client.get("/api/analytics?months=13").status_code == 422
+        assert client.get("/api/analytics?period=invalid").status_code == 422
+        page = client.get("/")
+        assert page.status_code == 200
+        assert 'accept="image/*" capture="environment"' in page.text
+        assert "Zahlungsempfänger" in page.text and "GEMINI_API_KEY" not in page.text
+        assert settings.gemini_api_key not in page.text
+        assert client.get("/static/tracker.js").status_code == 200
+        assert settings.gemini_api_key not in client.get("/api/health").text
+
+
+def test_multiple_images_are_uploaded_as_one_draft(monkeypatch, settings):
+    configure(monkeypatch, settings)
+    captured = []
+    monkeypatch.setattr(main, "extract_receipt", lambda files, _settings: captured.extend(files) or (
+        b"jpeg", {"recipient_raw": "REWE", "date": date.today().isoformat(),
+                  "total_cost": 12, "suggested_service": "Einkauf"}
+    ))
+    with TestClient(main.app) as client:
+        response = client.post("/api/drafts", files=[
+            ("files", ("one.jpg", b"one", "image/jpeg")), ("files", ("two.png", b"two", "image/png")),
+        ])
+        assert response.status_code == 200
+        assert captured == [(b"one", "image/jpeg"), (b"two", "image/png")]
+        assert response.json()["recipient"] == "REWE"
+
+
+def test_corrected_shop_is_learned_for_future_receipts(monkeypatch, settings):
+    configure(monkeypatch, settings)
+    with TestClient(main.app) as client:
+        assert client.get("/api/service-suggestion?recipient=REWE%20Markt%20GmbH").json() == {
+            "recipient": "REWE", "service": "Lebensmitteleinkauf"
+        }
+        assert client.get("/api/service-suggestion?recipient=ENTEGA%20Energie%20GmbH").json() == {
+            "recipient": "Entega", "service": "Energie & Internet"
+        }
+
+
+def test_pdf_upload_is_accepted_as_one_receipt(monkeypatch, settings):
+    configure(monkeypatch, settings)
+    captured = []
+    monkeypatch.setattr(main, "extract_receipt", lambda uploads, _settings: captured.extend(uploads) or (
+        b"pdf-preview", {"recipient_raw": "Stadt Groß-Bieberau", "date": None,
+                         "total_cost": 3, "suggested_service": "Gebühren"}
+    ))
+    with TestClient(main.app) as client:
+        response = client.post("/api/drafts", files={"file": ("bill.pdf", b"pdf", "application/pdf")})
+        assert response.status_code == 200
+        assert captured == [(b"pdf", "application/pdf")]
+
+
+def test_unreadable_image_returns_clear_client_error(monkeypatch, settings):
+    configure(monkeypatch, settings)
+    with TestClient(main.app) as client:
+        response = client.post("/api/drafts", files={"file": ("receipt.jpg", b"not an image", "image/jpeg")})
+        assert response.status_code == 400
+        assert "lesbares Bild" in response.json()["detail"]
+
+
+def test_cancelled_and_expired_drafts_do_not_save(monkeypatch, settings):
+    configure(monkeypatch, settings)
+    monkeypatch.setattr(main, "extract_receipt", lambda *_: (
+        b"jpeg", {"recipient_raw": "LIDL", "date": None, "total_cost": 2, "suggested_service": "Einkauf"}
+    ))
+    with TestClient(main.app) as client:
+        draft = client.post("/api/drafts", files={"file": ("receipt.jpg", b"image", "image/jpeg")}).json()
+        assert client.delete(f"/api/drafts/{draft['draft_id']}").json()["cancelled"]
+        payload = {"recipient": "LIDL", "service": "Einkauf", "date": "2025-01-01", "cost": 2}
+        assert client.post(f"/api/drafts/{draft['draft_id']}/confirm", json=payload).status_code == 404
+        assert client.get("/api/expenses").json() == []
+        assert list(settings.receipts_dir.iterdir()) == []
+
+
+def test_pin_authentication(monkeypatch, settings):
+    from dataclasses import replace
+    configure(monkeypatch, replace(settings, app_pin="1234"))
+    with TestClient(main.app) as client:
+        assert client.get("/").status_code == 401
+        assert client.get("/", auth=("receipt", "1234")).status_code == 200
+
+
+def test_manual_receipt_is_saved_without_an_image(monkeypatch, settings):
+    configure(monkeypatch, settings)
+    category = add_category("Haushalt", "#176B53", None, settings.database_path)
+    with TestClient(main.app) as client:
+        response = client.post("/api/expenses", json={
+            "recipient": "Local Shop", "service": "Einkauf", "date": date.today().isoformat(),
+            "cost": 2.45, "category_id": category["category_id"],
+        })
+        assert response.status_code == 200
+        row = client.get(f"/api/expenses/{response.json()['expense_id']}").json()
+        assert row["recipient"] == "Local Shop" and row["cost"] == 2.45
+        assert row["image_available"] is False
+        assert list(settings.receipts_dir.iterdir()) == []
+
+
+def test_database_export_and_import_api(monkeypatch, settings, tmp_path):
+    configure(monkeypatch, settings)
+    category = add_category("Alt", "#176B53", None, settings.database_path)
+    insert_expense("Current", "Service", date.today(), 1, category["category_id"], database_path=settings.database_path)
+    imported_path = tmp_path / "import.sqlite3"
+    initialize_database(imported_path)
+    imported_category = add_category("Neu", "#357A5B", None, imported_path)
+    insert_expense("Imported", "Service", date.today(), 3, imported_category["category_id"], database_path=imported_path)
+    with TestClient(main.app) as client:
+        exported = client.get("/api/database/export")
+        with sqlite3.connect(":memory:") as database:
+            database.deserialize(exported.content)
+            assert database.execute("SELECT COUNT(*) FROM expenses").fetchone()[0] == 1
+        response = client.post("/api/database/import", files={"file": ("backup.sqlite3", imported_path.read_bytes(), "application/octet-stream")})
+        assert response.status_code == 200
+        assert [row["recipient"] for row in client.get("/api/expenses").json()] == ["Imported"]
+        assert len(list(settings.backups_dir.glob("expenses-before-import-*.sqlite3"))) == 1
+
+
+def test_invalid_database_import_does_not_replace_database(monkeypatch, settings):
+    configure(monkeypatch, settings)
+    with TestClient(main.app) as client:
+        client.post("/api/expenses", json={"recipient": "Keep", "service": "Test", "date": date.today().isoformat(), "cost": 1})
+        response = client.post("/api/database/import", files={"file": ("invalid.sqlite3", b"not a database", "application/octet-stream")})
+        assert response.status_code == 400
+        assert [row["recipient"] for row in client.get("/api/expenses").json()] == ["Keep"]
+        assert not settings.backups_dir.exists()
+
+
+def test_mocked_gemini_upload_to_confirmed_expense(monkeypatch, settings):
+    configure(monkeypatch, settings)
+    category_id = add_category("Gutschriften", "#B56576", None, settings.database_path)["category_id"]
+    captured = {}
+    extraction = ReceiptExtraction(recipient_raw="REWE Markt GmbH", date=None, total_cost=-2.5,
+                                   suggested_service="Unpassender Vorschlag")
+    types_module = types.ModuleType("google.genai.types")
+    class Part:
+        @staticmethod
+        def from_bytes(data, mime_type):
+            captured["image"] = data
+            captured["mime_type"] = mime_type
+            return data
+    class GenerateContentConfig:
+        def __init__(self, **kwargs): captured["config"] = kwargs
+    types_module.Part = Part
+    types_module.GenerateContentConfig = GenerateContentConfig
+    class Models:
+        def generate_content(self, **kwargs):
+            captured["request"] = kwargs
+            return types.SimpleNamespace(parsed=extraction, text=None)
+    class Client:
+        def __init__(self, **kwargs):
+            assert kwargs == {"api_key": settings.gemini_api_key}
+            self.models = Models()
+    genai = types.ModuleType("google.genai")
+    genai.Client = Client
+    genai.types = types_module
+    google = types.ModuleType("google")
+    google.genai = genai
+    monkeypatch.setitem(sys.modules, "google", google)
+    monkeypatch.setitem(sys.modules, "google.genai", genai)
+    monkeypatch.setitem(sys.modules, "google.genai.types", types_module)
+    image = io.BytesIO()
+    Image.new("RGB", (2400, 1200), "white").save(image, format="PNG")
+    with TestClient(main.app) as client:
+        uploaded = client.post("/api/drafts", files={"file": ("receipt.png", image.getvalue(), "image/png")})
+        assert uploaded.status_code == 200
+        draft = uploaded.json()
+        assert {key: value for key, value in draft.items() if key != "draft_id"} == {
+            "recipient": "REWE", "date": None, "cost": -2.5, "service": "Lebensmitteleinkauf",
+        }
+        assert captured["mime_type"] == "image/jpeg"
+        with Image.open(io.BytesIO(captured["image"])) as resized:
+            assert resized.size == (1600, 800)
+        assert captured["config"]["response_mime_type"] == "application/json"
+        assert "recipient_raw" in captured["config"]["response_schema"].model_fields
+        assert "category" not in captured["config"]["response_schema"].model_fields
+        assert client.get("/api/expenses").json() == []
+        saved = client.post(f"/api/drafts/{draft['draft_id']}/confirm", json={
+            "recipient": draft["recipient"], "service": draft["service"], "date": "2025-02-01",
+            "cost": draft["cost"], "category_id": category_id,
+        })
+        assert saved.status_code == 200
+        expense = client.get(f"/api/expenses/{saved.json()['expense_id']}").json()
+        assert (expense["recipient"], expense["service"], expense["cost"], expense["category_id"]) == (
+            "REWE", "Lebensmitteleinkauf", -2.5, category_id,
+        )

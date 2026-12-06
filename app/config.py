@@ -7,39 +7,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(PROJECT_ROOT / ".env")
-
-CATEGORIES = (
-    "Obst & Gemüse",
-    "Milchprodukte & Eier",
-    "Fleisch & Fisch",
-    "Backwaren",
-    "Vorratsschrank",
-    "Snacks & Süßigkeiten",
-    "Getränke",
-    "Haushalt & Reinigung",
-    "Körperpflege",
-    "Pfand & Rabatte",
-    "Sonstiges",
-)
-
-CATEGORY_TRANSLATIONS = {
-    "Produce": "Obst & Gemüse",
-    "Dairy & Eggs": "Milchprodukte & Eier",
-    "Meat & Fish": "Fleisch & Fisch",
-    "Bakery": "Backwaren",
-    "Pantry": "Vorratsschrank",
-    "Snacks & Sweets": "Snacks & Süßigkeiten",
-    "Beverages": "Getränke",
-    "Household & Cleaning": "Haushalt & Reinigung",
-    "Personal Care": "Körperpflege",
-    "Pfand & Discounts": "Pfand & Rabatte",
-    "Other": "Sonstiges",
-}
-
-
-def translate_category(category: str) -> str:
-    return CATEGORY_TRANSLATIONS.get(category, category)
+load_dotenv(PROJECT_ROOT / ".env", encoding="utf-8")
 
 
 def _path_from_env(name: str, default: Path) -> Path:

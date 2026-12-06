@@ -26,8 +26,8 @@ def cleanup_images(
     removed = 0
     with connect(db_path) as connection:
         rows = connection.execute(
-            "SELECT receipt_id, image_file_path FROM receipts "
-            "WHERE image_file_path IS NOT NULL AND added_at < ?",
+            "SELECT expense_id, image_file_path FROM expenses "
+            "WHERE image_file_path IS NOT NULL AND julianday(added_at) < julianday(?)",
             (cutoff_value,),
         ).fetchall()
         for row in rows:
@@ -36,8 +36,8 @@ def cleanup_images(
                 continue
             stored_path.unlink(missing_ok=True)
             connection.execute(
-                "UPDATE receipts SET image_file_path = NULL WHERE receipt_id = ?",
-                (row["receipt_id"],),
+                "UPDATE expenses SET image_file_path = NULL WHERE expense_id = ?",
+                (row["expense_id"],),
             )
             removed += 1
     return removed
@@ -54,7 +54,7 @@ def create_backup(
     destination_dir = backups_dir or settings.backups_dir
     destination_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    destination = destination_dir / f"receipts-{stamp}.sqlite3"
+    destination = destination_dir / f"expenses-{stamp}.sqlite3"
     with closing(sqlite3.connect(source)) as source_connection:
         with closing(sqlite3.connect(destination)) as backup_connection:
             source_connection.backup(backup_connection)
@@ -65,14 +65,14 @@ def create_backup(
             check=True,
         )
     retention = keep if keep is not None else settings.backup_keep
-    backups = sorted(destination_dir.glob("receipts-*.sqlite3"), key=lambda path: path.stat().st_mtime, reverse=True)
+    backups = sorted(destination_dir.glob("expenses-*.sqlite3"), key=lambda path: path.stat().st_mtime, reverse=True)
     for obsolete in backups[retention:]:
         obsolete.unlink()
     return destination
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Wartung für den Einkaufsbeleg-Tracker")
+    parser = argparse.ArgumentParser(description="Wartung für den Beleg- und Ausgaben-Tracker")
     parser.add_argument("command", choices=("backup", "cleanup-images"))
     args = parser.parse_args()
     settings = get_settings()
