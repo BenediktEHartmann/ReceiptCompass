@@ -259,6 +259,13 @@ def test_gemini_extraction_compresses_normalizes_and_flags_totals(monkeypatch, s
                      "total_cost": -0.5, "suggested_service": "Einkauf"}
 
 
+def test_gemini_response_schema_omits_unsupported_additional_properties():
+    schema = ReceiptExtraction.model_json_schema()
+
+    assert "additionalProperties" not in schema
+    assert set(schema["properties"]) == {"recipient_raw", "date", "total_cost", "suggested_service"}
+
+
 def test_missing_receipt_date_is_kept_for_user_verification(monkeypatch, settings):
     extraction = ReceiptExtraction(recipient_raw="Unbekannter Markt", date=None,
                                    total_cost=3, suggested_service="Gebühr")

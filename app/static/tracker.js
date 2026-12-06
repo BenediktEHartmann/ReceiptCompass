@@ -234,12 +234,61 @@ $("#recipient").addEventListener("input", () => {
 });
 $("#service").addEventListener("input", () => { state.serviceTouched = true; });
 
+const receiptInput = $("#receipt-file");
+const dropZone = $("#drop-zone");
+
+function displaySelectedFiles(files) {
+  const list = $("#selected-files-list");
+  list.replaceChildren();
+  files.forEach((file) => {
+    const item = document.createElement("li");
+    item.textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+    list.append(item);
+  });
+  $("#selected-files").classList.toggle("hidden", files.length === 0);
+}
+
+function acceptReceiptFiles(files, fromDrop = false) {
+  const selected = Array.from(files);
+  const unsupported = selected.some((file) => !/\.(jpe?g|png|webp|pdf)$/i.test(file.name));
+  if (unsupported) {
+    receiptInput.value = "";
+    displaySelectedFiles([]);
+    setStatus("#upload-status", "Erlaubt sind JPG-, PNG-, WEBP- und PDF-Dateien.");
+    return;
+  }
+  if (fromDrop) {
+    const transfer = new DataTransfer();
+    selected.forEach((file) => transfer.items.add(file));
+    receiptInput.files = transfer.files;
+  }
+  displaySelectedFiles(selected);
+  setStatus("#upload-status");
+}
+
+receiptInput.addEventListener("change", () => acceptReceiptFiles(receiptInput.files));
+dropZone.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    receiptInput.click();
+  }
+});
+["dragenter", "dragover"].forEach((eventName) => dropZone.addEventListener(eventName, (event) => {
+  event.preventDefault();
+  dropZone.classList.add("drag-over");
+}));
+["dragleave", "drop"].forEach((eventName) => dropZone.addEventListener(eventName, (event) => {
+  event.preventDefault();
+  dropZone.classList.remove("drag-over");
+}));
+dropZone.addEventListener("drop", (event) => acceptReceiptFiles(event.dataTransfer.files, true));
+
 $("#upload-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const file = $("#receipt-file").files[0];
-  if (!file) { setStatus("#upload-status", "Bitte ein Belegfoto auswählen."); return; }
-  setStatus("#upload-status", "Bild wird komprimiert und analysiert …");
-  const form = new FormData(); form.append("file", file);
+  const files = Array.from(receiptInput.files);
+  if (!files.length) { setStatus("#upload-status", "Bitte mindestens eine Bild- oder PDF-Datei auswählen."); return; }
+  setStatus("#upload-status", "Belegdateien werden verarbeitet und analysiert …");
+  const form = new FormData(); files.forEach((file) => form.append("files", file));
   try {
     if (state.draftId) await api(`/api/drafts/${state.draftId}`, { method: "DELETE" });
     const draft = await api("/api/drafts", { method: "POST", body: form });
@@ -286,7 +335,8 @@ function resetExpenseForm() {
   state.draftId = null; state.editingId = null; state.serviceTouched = false;
   setLocalDate($("#expense-date"));
   setStatus("#review-status"); setStatus("#upload-status");
-  $("#receipt-file").value = "";
+  receiptInput.value = "";
+  displaySelectedFiles([]);
 }
 
 $("#cancel-entry").addEventListener("click", async () => {

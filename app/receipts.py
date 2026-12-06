@@ -13,7 +13,7 @@ from app.config import Settings
 
 
 class ReceiptExtraction(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="ignore")
     recipient_raw: str = Field(min_length=1, max_length=200)
     date: date | None
     total_cost: float

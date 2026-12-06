@@ -376,7 +376,8 @@ def test_invalid_upload_analytics_range_and_api_key_not_leaked(monkeypatch, sett
         assert client.get("/api/analytics?period=invalid").status_code == 422
         page = client.get("/")
         assert page.status_code == 200
-        assert 'accept="image/*" capture="environment"' in page.text
+        assert 'accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf"' in page.text
+        assert 'capture="environment" multiple' in page.text
         assert "Zahlungsempfänger" in page.text and "GEMINI_API_KEY" not in page.text
         assert settings.gemini_api_key not in page.text
         assert client.get("/static/tracker.js").status_code == 200
@@ -555,3 +556,37 @@ def test_mocked_gemini_upload_to_confirmed_expense(monkeypatch, settings):
         assert (expense["recipient"], expense["service"], expense["cost"], expense["category_id"]) == (
             "REWE", "Lebensmitteleinkauf", -2.5, category_id,
         )
+
+
+def test_capture_upload_supports_pdf_multiple_files_and_drag_drop(monkeypatch, settings):
+    configure(monkeypatch, settings)
+    with TestClient(main.app) as client:
+        page = client.get("/").text
+        script = client.get("/static/tracker.js").text
+        assert 'id="drop-zone"' in page
+        assert 'multiple' in page
+        assert '.pdf' in page
+        assert 'id="selected-files-list"' in page
+        assert 'addEventListener("drop"' in script
+        assert 'form.append("files", file)' in script
+
+
+def test_multiple_image_and_pdf_uploads_reach_receipt_analyzer(monkeypatch, settings):
+    configure(monkeypatch, settings)
+    captured = []
+
+    def fake_extract(uploads, _settings):
+        captured.extend(uploads)
+        return b"preview-jpeg", {
+            "recipient_raw": "REWE", "date": date.today().isoformat(),
+            "total_cost": 3.5, "suggested_service": "Einkauf",
+        }
+
+    monkeypatch.setattr(main, "extract_receipt", fake_extract)
+    with TestClient(main.app) as client:
+        response = client.post("/api/drafts", files=[
+            ("files", ("receipt.jpg", b"image-data", "image/jpeg")),
+            ("files", ("receipt.pdf", b"pdf-data", "application/pdf")),
+        ])
+    assert response.status_code == 200
+    assert captured == [(b"image-data", "image/jpeg"), (b"pdf-data", "application/pdf")]

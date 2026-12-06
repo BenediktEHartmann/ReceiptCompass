@@ -1,0 +1,5 @@
+.file-picker{cursor:pointer;transition:border-color .15s ease,background-color .15s ease}
+.file-picker:focus-visible,.file-picker.drag-over{outline:3px solid #176b5333;border-color:var(--green);background:#edf7f0}
+.drop-hint{color:var(--green);font-weight:650}
+.selected-files{margin:12px 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#f8fbf8}
+.selected-files ul{margin:8px 0 0;padding-left:20px;color:var(--muted);overflow-wrap:anywhere}

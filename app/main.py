@@ -193,6 +193,8 @@ async def create_draft(files: list[UploadFile] | None = File(default=None), file
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
     except Exception as error:
+        import traceback
+        traceback.print_exc()
         raise HTTPException(status_code=502, detail="Der Beleg konnte nicht ausgewertet werden.") from error
     recipient = normalize_recipient(extracted["recipient_raw"])
     extracted["recipient"] = recipient

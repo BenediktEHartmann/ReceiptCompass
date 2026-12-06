@@ -6,8 +6,9 @@
   <meta name="theme-color" content="#176b53">
   <title>Ausgaben-Kompass</title>
   <link rel="stylesheet" href="/static/tracker.css?v=1">
+  <link rel="stylesheet" href="/static/upload.css?v=1">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
-  <script src="/static/tracker.js?v=1" defer></script>
+  <script src="/static/tracker.js?v=2" defer></script>
 </head>
 <body>
   <header class="topbar"><div><p class="eyebrow">PRIVAT &amp; LOKAL</p><h1>Ausgaben-Kompass</h1></div><span class="brand-mark" aria-hidden="true">€</span></header>
@@ -21,8 +22,9 @@
     <section id="capture-view" class="view active">
       <div class="intro"><p class="eyebrow">BELEG ODER MANUELL</p><h2>Neue Ausgabe erfassen</h2><p>Foto aufnehmen, erkannte Daten prüfen oder die Ausgabe direkt eintragen.</p></div>
       <form id="upload-form" class="card upload-card">
-        <label class="file-picker" for="receipt-file"><span class="camera-icon">▧</span><strong>Beleg fotografieren oder auswählen</strong><span>Bild wird vor der Analyse verkleinert und komprimiert.</span></label>
-        <input id="receipt-file" name="file" type="file" accept="image/*" capture="environment">
+        <label class="file-picker" id="drop-zone" for="receipt-file" tabindex="0" role="button" aria-label="Belegbilder oder PDF-Dateien auswählen oder hier ablegen"><span class="camera-icon">▧</span><strong>Beleg fotografieren, auswählen oder hier ablegen</strong><span>JPG, PNG, WEBP oder PDF · mehrere Dateien möglich</span><span class="drop-hint">Dateien per Drag &amp; Drop hinzufügen</span></label>
+        <input id="receipt-file" name="files" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" capture="environment" multiple>
+        <div id="selected-files" class="selected-files hidden" aria-live="polite"><strong>Ausgewählte Dateien</strong><ul id="selected-files-list"></ul></div>
         <p id="upload-status" class="status" role="status"></p>
         <button class="primary" type="submit">Beleg analysieren</button>
         <p class="field-hint">Die KI liest nur Zahlungsempfänger, Leistung, Datum und Endkosten. Die Kategorie wählst du selbst.</p>
