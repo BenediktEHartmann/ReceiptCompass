@@ -1,12 +1,168 @@
 const $ = (selector) => document.querySelector(selector);
-const euro = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
-const percent = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
+const messages = {
+  de: {
+    "page-title": "Ausgaben-Kompass", "app-title": "Ausgaben-Kompass", "privacy-label": "PRIVAT & LOKAL", "language-selector": "Sprache wählen",
+    "main-navigation": "Hauptnavigation", "tab-capture": "＋ Erfassen", "tab-analytics": "◔ Auswertung",
+    "tab-history": "▤ Verlauf", "tab-categories": "◉ Kategorien", "capture-eyebrow": "BELEG ODER MANUELL",
+    "capture-title": "Neue Ausgabe erfassen", "capture-description": "Foto aufnehmen, erkannte Daten prüfen oder die Ausgabe direkt eintragen.",
+    "drop-label": "Belegbilder oder PDF-Dateien auswählen oder hier ablegen", "drop-title": "Beleg fotografieren, auswählen oder hier ablegen",
+    "file-types": "JPG, PNG, WEBP oder PDF · mehrere Dateien möglich", "drop-hint": "Dateien per Drag & Drop hinzufügen",
+    "selected-files": "Ausgewählte Dateien", "analyze-receipt": "Beleg analysieren",
+    "ai-hint": "Die KI liest nur Zahlungsempfänger, Leistung, Datum und Endkosten. Die Kategorie wählst du selbst.",
+    "review-save": "PRÜFEN & SPEICHERN", "manual-entry": "Manuelle Erfassung", recipient: "Zahlungsempfänger",
+    service: "Leistung", date: "Datum", cost: "Kosten (Endkosten in €)", category: "Kategorie",
+    "choose-category": "Kategorie auswählen", "new-category": "＋ Neue Kategorie", "confirm-save": "Bestätigen & Speichern",
+    cancel: "Abbrechen", "analytics-eyebrow": "AUSGABEN VERSTEHEN", "analytics-title": "Auswertung",
+    "analytics-description": "Budgets und Kategorien – mit Prüfung bis in die einzelnen Belege.", period: "Zeitraum",
+    "last-x-months": "Letzte X Monate", ytd: "YTD (seit 1. Januar)", "single-month": "Einzelmonat",
+    "months-count": "Monate (1–12)", year: "Jahr", month: "Monat", "previous-month": "Vorheriger Monat",
+    "next-month": "Nächster Monat", "show-analytics": "Auswertung anzeigen", "total-period": "GESAMTAUSGABEN IM ZEITRAUM",
+    overview: "Übersicht", "category-details": "Kategorie-Details", "spending-budget-category": "Ausgaben und Budget pro Kategorie",
+    "budget-chart-label": "Budgetbalken nach Kategorie", "category-distribution": "Verteilung nach Kategorie",
+    "category-chart-label": "Ausgaben nach Kategorie", "category-summary": "Kategorien-Zusammenfassung",
+    "choose-category-label": "Kategorie auswählen", "history-eyebrow": "ALLE EINTRÄGE", "history-title": "Ausgaben-Verlauf",
+    "history-description": "Gespeicherte Einträge bearbeiten oder vollständig löschen.", "data-backup": "Datensicherung",
+    "data-backup-description": "Lokale SQLite-Datei exportieren oder eine Sicherung importieren.", "export-database": "Datenbank exportieren",
+    "import-database": "Datenbank importieren", "history-empty": "Noch keine Ausgaben gespeichert.",
+    "categories-eyebrow": "NUR DEINE KATEGORIEN", "categories-title": "Kategorien verwalten",
+    "categories-description": "Eigene Farben und optionale Monatsbudgets einrichten.", "category-name": "Kategoriename",
+    "color-wheel": "Farbrad", "color-wheel-label": "Interaktives Farbrad", "hex-color": "Hex-Farbe",
+    "hex-color-label": "Hex-Farbcode", "monthly-budget": "Monatsbudget (€), optional", "save-category": "Kategorie speichern",
+    clear: "Leeren", "save-changes": "Änderungen speichern", footer: "Alle Daten und Belegbilder bleiben auf deinem eigenen Server.",
+    "request-failed": "Die Anfrage ist fehlgeschlagen.", uncategorized: "Unkategorisiert", "no-monthly-budget": "Kein Monatsbudget",
+    "monthly-budget-value": (amount) => `Monatsbudget ${amount}`, edit: "Bearbeiten", delete: "Löschen",
+    "delete-category-confirm": (name) => `Kategorie „${name}“ löschen? Zugeordnete Ausgaben bleiben erhalten.`,
+    "uncategorize-confirm": (message) => `${message}\n\nAusgaben dieser Kategorie ausdrücklich auf „Unkategorisiert“ setzen?`,
+    "category-deleted": "Kategorie gelöscht.", "invalid-hex": "Bitte einen Hex-Farbcode im Format #RRGGBB eingeben.",
+    "category-saved": "Kategorie gespeichert.", "categories-empty": "Noch keine Kategorien. Lege deine erste Kategorie an.",
+    "allowed-files": "Erlaubt sind JPG-, PNG-, WEBP- und PDF-Dateien.", "missing-files": "Bitte mindestens eine Bild- oder PDF-Datei auswählen.",
+    "processing-files": "Belegdateien werden verarbeitet und analysiert …", "review-extracted": "Erkannte Angaben prüfen",
+    "missing-date": "Bitte Datum angeben", "recognition-done": "Erkennung abgeschlossen. Bitte alle Felder und die Kategorie prüfen.",
+    "invalid-cost": "Bitte Datum und gültige Endkosten eingeben.", "expense-saved": "Ausgabe gespeichert.",
+    "chartjs-missing": "Diagramme benötigen eine Chart.js-Verbindung.",
+    "budget-within-label": "Innerhalb Budget / kein Budget", "budget-over-label": "Über Budget", "no-budget": "Kein Budget",
+    "budget-total-tooltip": (budget, total) => `Budget: ${budget} · Gesamt: ${total}`,
+    "budget-exceeded": (amount) => `Budget überschritten um ${amount}`, remaining: (amount) => `Verbleibend ${amount}`,
+    "budget-period-note": (months) => `Budgetvergleich über ${months} ${months === 1 ? "Monat" : "Monate"} (Monatsbudget × Zeitraum).`,
+    "total-spending": (amount) => `Gesamtausgaben: ${amount}`, "no-budget-set": "Kein Budget gesetzt",
+    "detail-budget-over": (budget, amount) => `Budget ${budget} · überschritten um ${amount}`,
+    "detail-budget-left": (budget, amount) => `Budget ${budget} · verbleibend ${amount}`,
+    "by-recipient": "Nach Zahlungsempfänger", "by-service": "Nach Leistung", "time-series": "Zeitlicher Verlauf",
+    spending: "Ausgaben", "all-category-expenses": "Alle Ausgaben dieser Kategorie",
+    "expense-table-headers": ["Datum", "Zahlungsempfänger", "Leistung", "Kosten", "Belegbild", "Aktionen"],
+    "receipt-image-alt": (recipient) => `Belegbild ${recipient}`, "no-expenses-period": "In diesem Zeitraum gibt es keine Ausgaben.",
+    "edit-expense": "Ausgabe bearbeiten", "delete-expense-confirm": (recipient) => `Ausgabe bei „${recipient}“ vollständig löschen? Zugehöriges Bild wird ebenfalls entfernt.`,
+    "expense-deleted": "Ausgabe gelöscht.", "database-export-error": "Datenbankexport fehlgeschlagen.",
+    "database-exported": "Datenbank wurde exportiert.", "database-import-confirm": "Die aktuelle Datenbank wird ersetzt; vorher wird ein Backup erstellt. Fortfahren?",
+    "database-imported": "Datenbank importiert.", "database-file-name": (date) => `ausgaben-${date}.sqlite3`,
+  },
+  en: {
+    "page-title": "Expense Compass", "app-title": "Expense Compass", "privacy-label": "PRIVATE & LOCAL", "language-selector": "Choose language",
+    "main-navigation": "Main navigation", "tab-capture": "＋ Add expense", "tab-analytics": "◔ Analytics",
+    "tab-history": "▤ History", "tab-categories": "◉ Categories", "capture-eyebrow": "RECEIPT OR MANUAL",
+    "capture-title": "Add an expense", "capture-description": "Take a photo, review the extracted details, or enter an expense directly.",
+    "drop-label": "Choose receipt images or PDF files, or drop them here", "drop-title": "Take a receipt photo, choose files, or drop them here",
+    "file-types": "JPG, PNG, WEBP or PDF · multiple files supported", "drop-hint": "Drag and drop files here",
+    "selected-files": "Selected files", "analyze-receipt": "Analyze receipt",
+    "ai-hint": "AI extracts only the recipient, service, date and final cost. You choose the category.",
+    "review-save": "REVIEW & SAVE", "manual-entry": "Manual entry", recipient: "Payment recipient",
+    service: "Service", date: "Date", cost: "Cost (final amount in €)", category: "Category",
+    "choose-category": "Choose a category", "new-category": "＋ New category", "confirm-save": "Confirm & save",
+    cancel: "Cancel", "analytics-eyebrow": "UNDERSTAND YOUR SPENDING", "analytics-title": "Analytics",
+    "analytics-description": "Budgets and categories, with details down to each expense.", period: "Period",
+    "last-x-months": "Last X months", ytd: "YTD (since January 1)", "single-month": "Single month",
+    "months-count": "Months (1–12)", year: "Year", month: "Month", "previous-month": "Previous month",
+    "next-month": "Next month", "show-analytics": "Show analytics", "total-period": "TOTAL SPENDING IN PERIOD",
+    overview: "Overview", "category-details": "Category details", "spending-budget-category": "Spending and budget by category",
+    "budget-chart-label": "Budget bars by category", "category-distribution": "Spending by category",
+    "category-chart-label": "Spending by category", "category-summary": "Category summary",
+    "choose-category-label": "Choose a category", "history-eyebrow": "ALL ENTRIES", "history-title": "Expense history",
+    "history-description": "Edit or permanently delete saved expenses.", "data-backup": "Database backup",
+    "data-backup-description": "Export the local SQLite database or import a backup.", "export-database": "Export database",
+    "import-database": "Import database", "history-empty": "No expenses saved yet.",
+    "categories-eyebrow": "YOUR CATEGORIES", "categories-title": "Manage categories",
+    "categories-description": "Set custom colors and optional monthly budgets.", "category-name": "Category name",
+    "color-wheel": "Color wheel", "color-wheel-label": "Interactive color wheel", "hex-color": "Hex color",
+    "hex-color-label": "Hex color code", "monthly-budget": "Monthly budget (€), optional", "save-category": "Save category",
+    clear: "Clear", "save-changes": "Save changes", footer: "All data and receipt images stay on your own server.",
+    "request-failed": "The request failed.", uncategorized: "Uncategorized", "no-monthly-budget": "No monthly budget",
+    "monthly-budget-value": (amount) => `Monthly budget ${amount}`, edit: "Edit", delete: "Delete",
+    "delete-category-confirm": (name) => `Delete category “${name}”? Assigned expenses will be kept.`,
+    "uncategorize-confirm": (message) => `${message}\n\nExplicitly set this category’s expenses to “Uncategorized”?`,
+    "category-deleted": "Category deleted.", "invalid-hex": "Enter a hex color code in the format #RRGGBB.",
+    "category-saved": "Category saved.", "categories-empty": "No categories yet. Create your first category.",
+    "allowed-files": "Allowed file types are JPG, PNG, WEBP and PDF.", "missing-files": "Choose at least one image or PDF file.",
+    "processing-files": "Processing and analyzing receipt files …", "review-extracted": "Review extracted details",
+    "missing-date": "Please enter a date", "recognition-done": "Extraction complete. Review all fields and choose a category.",
+    "invalid-cost": "Enter a date and a valid final cost.", "expense-saved": "Expense saved.",
+    "chartjs-missing": "Charts require a Chart.js connection.", "budget-within-label": "Within budget / no budget", "budget-over-label": "Over budget", "no-budget": "No budget",
+    "budget-total-tooltip": (budget, total) => `Budget: ${budget} · Total: ${total}`,
+    "budget-exceeded": (amount) => `Over budget by ${amount}`, remaining: (amount) => `${amount} remaining`,
+    "budget-period-note": (months) => `Budget comparison over ${months} ${months === 1 ? "month" : "months"} (monthly budget × period).`,
+    "total-spending": (amount) => `Total spending: ${amount}`, "no-budget-set": "No budget set",
+    "detail-budget-over": (budget, amount) => `Budget ${budget} · over by ${amount}`,
+    "detail-budget-left": (budget, amount) => `Budget ${budget} · ${amount} remaining`,
+    "by-recipient": "By payment recipient", "by-service": "By service", "time-series": "Spending over time",
+    spending: "Spending", "all-category-expenses": "All expenses in this category",
+    "expense-table-headers": ["Date", "Payment recipient", "Service", "Cost", "Receipt image", "Actions"],
+    "receipt-image-alt": (recipient) => `Receipt image for ${recipient}`, "no-expenses-period": "No expenses in this period.",
+    "edit-expense": "Edit expense", "delete-expense-confirm": (recipient) => `Permanently delete the expense at “${recipient}”? Its image will also be removed.`,
+    "expense-deleted": "Expense deleted.", "database-export-error": "Database export failed.",
+    "database-exported": "Database exported.", "database-import-confirm": "The current database will be replaced after creating a backup. Continue?",
+    "database-imported": "Database imported.", "database-file-name": (date) => `expenses-${date}.sqlite3`,
+  },
+};
+let language = localStorage.getItem("receipt-language") === "en" ? "en" : "de";
+let euro = new Intl.NumberFormat(language === "de" ? "de-DE" : "en-GB", { style: "currency", currency: "EUR" });
+let percent = new Intl.NumberFormat(language === "de" ? "de-DE" : "en-GB", { maximumFractionDigits: 1 });
 const state = { categories: [], charts: {}, draftId: null, editingId: null, serviceTouched: false, analytics: null };
+
+function t(key, ...values) {
+  const message = messages[language][key];
+  return typeof message === "function" ? message(...values) : message ?? key;
+}
+
+function applyLanguage() {
+  document.documentElement.lang = language;
+  document.title = t("page-title");
+  document.querySelectorAll("[data-i18n]").forEach((element) => {
+    element.textContent = t(element.dataset.i18n);
+  });
+  document.querySelectorAll("[data-i18n-aria-label]").forEach((element) => {
+    element.setAttribute("aria-label", t(element.dataset.i18nAriaLabel));
+  });
+  document.querySelectorAll(".language-button").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.language === language));
+  });
+  euro = new Intl.NumberFormat(language === "de" ? "de-DE" : "en-GB", { style: "currency", currency: "EUR" });
+  percent = new Intl.NumberFormat(language === "de" ? "de-DE" : "en-GB", { maximumFractionDigits: 1 });
+  $("#entry-title").textContent = state.editingId ? t("edit-expense") : state.draftId ? t("review-extracted") : t("manual-entry");
+  $("#expense-date").placeholder = state.draftId && !$("#expense-date").value ? t("missing-date") : "";
+}
+
+applyLanguage();
+
+document.querySelectorAll(".language-button").forEach((button) => button.addEventListener("click", async () => {
+  if (button.dataset.language === language) return;
+  language = button.dataset.language;
+  localStorage.setItem("receipt-language", language);
+  applyLanguage();
+  setCategoryOptions($("#category-select"), true, $("#category-select").value);
+  setCategoryOptions($("#detail-category"), false, $("#detail-category").value);
+  renderCategories();
+  if (state.analytics) {
+    $("#grand-total").textContent = euro.format(state.analytics.grand_total);
+    $("#budget-period-note").textContent = t("budget-period-note", state.analytics.budget_months);
+    renderOverview(state.analytics);
+  }
+  if ($("#detail-category").value) await loadCategoryDetail();
+  if (!$("#history-view").classList.contains("hidden")) await loadHistory();
+}));
 
 async function api(url, options = {}) {
   const response = await fetch(url, options);
   if (!response.ok) {
-    let message = "Die Anfrage ist fehlgeschlagen.";
+    let message = t("request-failed");
     try { message = (await response.json()).detail || message; } catch (_) { /* no JSON body */ }
     throw new Error(message);
   }
@@ -26,10 +182,10 @@ function selectedCategory() { return $("#category-select").value === "null" ? nu
 function setCategoryOptions(select, includeBlank = false, selected = "") {
   const placeholder = document.createElement("option");
   placeholder.value = "";
-  placeholder.textContent = "Kategorie auswählen";
+  placeholder.textContent = t("choose-category");
   const uncategorized = document.createElement("option");
   uncategorized.value = "null";
-  uncategorized.textContent = "Unkategorisiert";
+  uncategorized.textContent = t("uncategorized");
   const options = state.categories.map((category) => {
     const option = document.createElement("option");
     option.value = String(category.category_id);
@@ -52,7 +208,7 @@ function resetCategoryForm() {
   $("#category-id").value = "";
   $("#category-color").value = "#557A95";
   $("#category-hex").value = "#557A95";
-  $("#save-category").textContent = "Kategorie speichern";
+  $("#save-category").textContent = t("save-category");
   setStatus("#category-status");
   drawColorWheel();
 }
@@ -63,7 +219,7 @@ function categoryFields(category) {
   $("#category-color").value = category.color;
   $("#category-hex").value = category.color;
   $("#category-budget").value = category.monthly_budget ?? "";
-  $("#save-category").textContent = "Änderungen speichern";
+  $("#save-category").textContent = t("save-changes");
   drawColorWheel();
   $("#category-form").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -74,7 +230,7 @@ function renderCategories() {
   if (!state.categories.length) {
     const empty = document.createElement("p");
     empty.className = "empty card";
-    empty.textContent = "Noch keine Kategorien. Lege deine erste Kategorie an.";
+    empty.textContent = t("categories-empty");
     target.append(empty);
     return;
   }
@@ -90,30 +246,30 @@ function renderCategories() {
     label.textContent = category.name;
     const budget = document.createElement("small");
     budget.className = "summary-meta";
-    budget.textContent = category.monthly_budget === null ? "Kein Monatsbudget" : `Monatsbudget ${euro.format(category.monthly_budget)}`;
+    budget.textContent = category.monthly_budget === null ? t("no-monthly-budget") : t("monthly-budget-value", euro.format(category.monthly_budget));
     info.append(dot, label, budget);
     const actions = document.createElement("div");
     actions.className = "category-actions";
     const edit = document.createElement("button");
     edit.type = "button";
-    edit.textContent = "Bearbeiten";
+    edit.textContent = t("edit");
     edit.addEventListener("click", () => categoryFields(category));
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "danger";
-    remove.textContent = "Löschen";
+    remove.textContent = t("delete");
     remove.addEventListener("click", async () => {
-      if (!window.confirm(`Kategorie „${category.name}“ löschen? Zugeordnete Ausgaben bleiben erhalten.`)) return;
+      if (!window.confirm(t("delete-category-confirm", category.name))) return;
       try {
         try {
           await api(`/api/categories/${category.category_id}`, { method: "DELETE" });
         } catch (error) {
-          if (!window.confirm(`${error.message}\n\nAusgaben dieser Kategorie ausdrücklich auf „Unkategorisiert“ setzen?`)) return;
+          if (!window.confirm(t("uncategorize-confirm", error.message))) return;
           await api(`/api/categories/${category.category_id}?uncategorize=true`, { method: "DELETE" });
         }
         await loadCategories();
         await loadHistory();
-        showToast("Kategorie gelöscht.");
+        showToast(t("category-deleted"));
       } catch (error) { setStatus("#category-status", error.message); }
     });
     actions.append(edit, remove);
@@ -125,7 +281,7 @@ function renderCategories() {
 $("#category-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const color = $("#category-hex").value;
-  if (!/^#[0-9a-f]{6}$/i.test(color)) { setStatus("#category-status", "Bitte einen Hex-Farbcode im Format #RRGGBB eingeben."); return; }
+  if (!/^#[0-9a-f]{6}$/i.test(color)) { setStatus("#category-status", t("invalid-hex")); return; }
   const budgetValue = $("#category-budget").value;
   const payload = { name: $("#category-name").value.trim(), color, monthly_budget: budgetValue === "" ? null : Number(budgetValue) };
   const id = $("#category-id").value;
@@ -133,7 +289,7 @@ $("#category-form").addEventListener("submit", async (event) => {
     await api(id ? `/api/categories/${id}` : "/api/categories", { method: id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     resetCategoryForm();
     await loadCategories();
-    showToast("Kategorie gespeichert.");
+    showToast(t("category-saved"));
   } catch (error) { setStatus("#category-status", error.message); }
 });
 
@@ -254,7 +410,7 @@ function acceptReceiptFiles(files, fromDrop = false) {
   if (unsupported) {
     receiptInput.value = "";
     displaySelectedFiles([]);
-    setStatus("#upload-status", "Erlaubt sind JPG-, PNG-, WEBP- und PDF-Dateien.");
+    setStatus("#upload-status", t("allowed-files"));
     return;
   }
   if (fromDrop) {
@@ -286,8 +442,8 @@ dropZone.addEventListener("drop", (event) => acceptReceiptFiles(event.dataTransf
 $("#upload-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const files = Array.from(receiptInput.files);
-  if (!files.length) { setStatus("#upload-status", "Bitte mindestens eine Bild- oder PDF-Datei auswählen."); return; }
-  setStatus("#upload-status", "Belegdateien werden verarbeitet und analysiert …");
+  if (!files.length) { setStatus("#upload-status", t("missing-files")); return; }
+  setStatus("#upload-status", t("processing-files"));
   const form = new FormData(); files.forEach((file) => form.append("files", file));
   try {
     if (state.draftId) await api(`/api/drafts/${state.draftId}`, { method: "DELETE" });
@@ -296,15 +452,15 @@ $("#upload-form").addEventListener("submit", async (event) => {
     state.editingId = null;
     state.serviceTouched = false;
     $("#draft-id").value = draft.draft_id;
-    $("#entry-title").textContent = "Erkannte Angaben prüfen";
+    $("#entry-title").textContent = t("review-extracted");
     $("#recipient").value = draft.recipient;
     $("#service").value = draft.service;
     $("#expense-date").value = draft.date || "";
-    $("#expense-date").placeholder = draft.date ? "" : "Bitte Datum angeben";
+    $("#expense-date").placeholder = draft.date ? "" : t("missing-date");
     $("#cost").value = draft.cost;
     $("#category-select").value = "";
-    setStatus("#upload-status", "Erkennung abgeschlossen. Bitte alle Felder und die Kategorie prüfen.");
-    setStatus("#review-status", draft.date ? "" : "Bitte Datum angeben.");
+    setStatus("#upload-status", t("recognition-done"));
+    setStatus("#review-status", draft.date ? "" : t("missing-date"));
     $("#expense-form").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) { setStatus("#upload-status", error.message); }
 });
@@ -313,13 +469,13 @@ $("#expense-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const payload = { recipient: $("#recipient").value.trim(), service: $("#service").value.trim(),
     date: $("#expense-date").value, cost: Number($("#cost").value), category_id: selectedCategory() };
-  if (!payload.date || !Number.isFinite(payload.cost)) { setStatus("#review-status", "Bitte Datum und gültige Endkosten eingeben."); return; }
+  if (!payload.date || !Number.isFinite(payload.cost)) { setStatus("#review-status", t("invalid-cost")); return; }
   const button = $("#expense-form button[type=submit]"); button.disabled = true;
   try {
     if (state.draftId) await api(`/api/drafts/${state.draftId}/confirm`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     else if (state.editingId) await api(`/api/expenses/${state.editingId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     else await api("/api/expenses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    resetExpenseForm(); showToast("Ausgabe gespeichert.");
+    resetExpenseForm(); showToast(t("expense-saved"));
     if (!$("#history-view").classList.contains("hidden")) await loadHistory();
     if (!$("#analytics-view").classList.contains("hidden")) await loadAnalytics();
   } catch (error) { setStatus("#review-status", error.message); }
@@ -328,7 +484,7 @@ $("#expense-form").addEventListener("submit", async (event) => {
 
 function resetExpenseForm() {
   $("#expense-form").reset();
-  $("#entry-title").textContent = "Manuelle Erfassung";
+  $("#entry-title").textContent = t("manual-entry");
   $("#expense-date").placeholder = "";
   $("#draft-id").value = "";
   $("#category-select").value = "";
@@ -380,7 +536,7 @@ function clearChart(name) { if (state.charts[name]) { state.charts[name].destroy
 function drawChart(name, config) {
   clearChart(name);
   const canvas = $(`#${name}`);
-  if (typeof Chart === "undefined") { canvas.insertAdjacentText("afterend", " Diagramme benötigen eine Chart.js-Verbindung."); return; }
+  if (typeof Chart === "undefined") { canvas.insertAdjacentText("afterend", ` ${t("chartjs-missing")}`); return; }
   state.charts[name] = new Chart(canvas, config);
 }
 
@@ -393,14 +549,14 @@ function renderOverview(data) {
   const rows = data.categories;
   drawChart("budget-chart", {
     type: "bar", data: { labels: rows.map((row) => row.name), datasets: [
-      { label: "Innerhalb Budget / kein Budget", data: rows.map((row) => row.within_budget), backgroundColor: "#22c55e", stack: "spending" },
-      { label: "Über Budget", data: rows.map((row) => row.over_budget), backgroundColor: "#ef4444", stack: "spending" },
+      { label: t("budget-within-label"), data: rows.map((row) => row.within_budget), backgroundColor: "#22c55e", stack: "spending" },
+      { label: t("budget-over-label"), data: rows.map((row) => row.over_budget), backgroundColor: "#ef4444", stack: "spending" },
     ] },
     options: { indexAxis: "y", responsive: true, scales: { x: { stacked: true, beginAtZero: true, ticks: { callback: (value) => euro.format(value) } }, y: { stacked: true } },
       plugins: { tooltip: { callbacks: { afterBody: (items) => {
         const row = rows[items[0]?.dataIndex];
         if (!row) return "";
-        return row.budget_status === "no_budget" ? "Kein Budget" : `Budget: ${euro.format(row.period_budget)} · Gesamt: ${euro.format(row.total)}`;
+        return row.budget_status === "no_budget" ? t("no-budget") : t("budget-total-tooltip", euro.format(row.period_budget), euro.format(row.total));
       } } } } },
   });
   drawChart("category-chart", { type: "doughnut", data: { labels: rows.map((row) => row.name),
@@ -423,7 +579,7 @@ function renderOverview(data) {
     const dot = document.createElement("i"); dot.className = "color-dot"; dot.style.background = row.color;
     const name = document.createElement("span"); name.textContent = row.name;
     const meta = document.createElement("small"); meta.className = "summary-meta";
-    meta.textContent = row.budget_status === "no_budget" ? "Kein Budget" : row.budget_status === "over" ? `Budget überschritten um ${euro.format(-row.remaining_budget)}` : `Verbleibend ${euro.format(row.remaining_budget)}`;
+    meta.textContent = row.budget_status === "no_budget" ? t("no-budget") : row.budget_status === "over" ? t("budget-exceeded", euro.format(-row.remaining_budget)) : t("remaining", euro.format(row.remaining_budget));
     link.append(dot, name); link.append(meta);
     link.addEventListener("click", () => {
       if (row.category_id === null) return;
@@ -442,7 +598,7 @@ async function loadAnalytics() {
     const data = await api(`/api/analytics?${params}`);
     state.analytics = data;
     $("#grand-total").textContent = euro.format(data.grand_total);
-    $("#budget-period-note").textContent = `Budgetvergleich über ${data.budget_months} ${data.budget_months === 1 ? "Monat" : "Monate"} (Monatsbudget × Zeitraum).`;
+    $("#budget-period-note").textContent = t("budget-period-note", data.budget_months);
     renderOverview(data);
     if ($("#detail-category").value) await loadCategoryDetail();
   } catch (error) { showToast(error.message); }
@@ -463,13 +619,13 @@ function renderCategoryDetail(data) {
   const container = $("#category-detail"); container.replaceChildren();
   const head = document.createElement("article"); head.className = "category-detail-head";
   const title = document.createElement("h3"); title.textContent = data.category.name; title.style.color = data.category.color;
-  const total = document.createElement("p"); total.textContent = `Gesamtausgaben: ${euro.format(data.total)}`;
-  const budget = document.createElement("p"); budget.textContent = data.period_budget === null ? "Kein Budget gesetzt" : data.budget_status === "over" ? `Budget ${euro.format(data.period_budget)} · überschritten um ${euro.format(-data.remaining_budget)}` : `Budget ${euro.format(data.period_budget)} · verbleibend ${euro.format(data.remaining_budget)}`;
+  const total = document.createElement("p"); total.textContent = t("total-spending", euro.format(data.total));
+  const budget = document.createElement("p"); budget.textContent = data.period_budget === null ? t("no-budget-set") : data.budget_status === "over" ? t("detail-budget-over", euro.format(data.period_budget), euro.format(-data.remaining_budget)) : t("detail-budget-left", euro.format(data.period_budget), euro.format(data.remaining_budget));
   head.append(title, total, budget); container.append(head);
   const charts = document.createElement("div"); charts.className = "detail-charts";
   ["recipients", "services"].forEach((key) => {
     const card = document.createElement("article"); card.className = "card chart-card";
-    const heading = document.createElement("h3"); heading.textContent = key === "recipients" ? "Nach Zahlungsempfänger" : "Nach Leistung";
+    const heading = document.createElement("h3"); heading.textContent = key === "recipients" ? t("by-recipient") : t("by-service");
     const canvas = document.createElement("canvas"); canvas.id = `detail-${key}-chart`;
     const legend = document.createElement("div"); legend.className = "legend-list";
     const rows = data.breakdowns[key];
@@ -489,18 +645,18 @@ function renderCategoryDetail(data) {
       type: "doughnut", data: { labels: rows.map((row) => row.name), datasets: [{ data: rows.map((row) => Math.max(0, row.total)), backgroundColor: key === "recipients" ? ["#176b53", "#78af89", "#e7ae56", "#6a92bd", "#cf8066", "#9d86bd"] : ["#4d8c75", "#d08b53", "#5c91bd", "#c86969", "#8b7ab8"], borderColor: "#fff", borderWidth: 2 }] },
       options: { responsive: true, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => chartTooltipLabel(context, rows) } } } },
     });
-    else card.append("Diagramme benötigen eine Chart.js-Verbindung.");
+    else card.append(t("chartjs-missing"));
   });
   if ($("#period-type").value !== "month" && data.monthly.length > 1) {
     const card = document.createElement("article"); card.className = "card chart-card";
-    const heading = document.createElement("h3"); heading.textContent = "Zeitlicher Verlauf";
+    const heading = document.createElement("h3"); heading.textContent = t("time-series");
     const canvas = document.createElement("canvas"); canvas.id = "detail-monthly-chart";
     card.append(heading, canvas); charts.append(card);
-    if (typeof Chart !== "undefined") state.charts[canvas.id] = new Chart(canvas, { type: "line", data: { labels: data.monthly.map((row) => row.month), datasets: [{ label: "Ausgaben", data: data.monthly.map((row) => row.total), borderColor: data.category.color, backgroundColor: `${data.category.color}33`, fill: true, tension: .25 }] }, options: { responsive: true, scales: { y: { ticks: { callback: (value) => euro.format(value) } } } } });
+    if (typeof Chart !== "undefined") state.charts[canvas.id] = new Chart(canvas, { type: "line", data: { labels: data.monthly.map((row) => row.month), datasets: [{ label: t("spending"), data: data.monthly.map((row) => row.total), borderColor: data.category.color, backgroundColor: `${data.category.color}33`, fill: true, tension: .25 }] }, options: { responsive: true, scales: { y: { ticks: { callback: (value) => euro.format(value) } } } } });
   }
   container.append(charts);
   const tableCard = document.createElement("article"); tableCard.className = "card";
-  const tableTitle = document.createElement("h3"); tableTitle.textContent = "Alle Ausgaben dieser Kategorie";
+  const tableTitle = document.createElement("h3"); tableTitle.textContent = t("all-category-expenses");
   tableCard.append(tableTitle, makeExpenseTable(data.expenses)); container.append(tableCard);
 }
 
@@ -508,19 +664,19 @@ function makeExpenseTable(expenses) {
   const wrapper = document.createElement("div"); wrapper.className = "expense-table-wrap";
   const table = document.createElement("table"); table.className = "expense-table";
   const header = table.createTHead().insertRow();
-  ["Datum", "Zahlungsempfänger", "Leistung", "Kosten", "Belegbild", "Aktionen"].forEach((text) => { const cell = document.createElement("th"); cell.textContent = text; header.append(cell); });
+  t("expense-table-headers").forEach((text) => { const cell = document.createElement("th"); cell.textContent = text; header.append(cell); });
   const body = table.createTBody();
   expenses.forEach((expense) => {
     const row = body.insertRow();
     [expense.date, expense.recipient, expense.service, euro.format(expense.cost)].forEach((text) => { const cell = row.insertCell(); cell.textContent = text; });
     const imageCell = row.insertCell();
-    if (expense.image_available) { const image = document.createElement("img"); image.src = `/api/expenses/${expense.expense_id}/image`; image.alt = `Belegbild ${expense.recipient}`; image.loading = "lazy"; imageCell.append(image); } else imageCell.textContent = "–";
+    if (expense.image_available) { const image = document.createElement("img"); image.src = `/api/expenses/${expense.expense_id}/image`; image.alt = t("receipt-image-alt", expense.recipient); image.loading = "lazy"; imageCell.append(image); } else imageCell.textContent = "–";
     const actions = row.insertCell(); actions.className = "table-actions";
-    const edit = document.createElement("button"); edit.type = "button"; edit.textContent = "Bearbeiten"; edit.addEventListener("click", () => editExpense(expense.expense_id));
-    const remove = document.createElement("button"); remove.type = "button"; remove.className = "danger"; remove.textContent = "Löschen"; remove.addEventListener("click", () => removeExpense(expense.expense_id, expense.recipient));
+    const edit = document.createElement("button"); edit.type = "button"; edit.textContent = t("edit"); edit.addEventListener("click", () => editExpense(expense.expense_id));
+    const remove = document.createElement("button"); remove.type = "button"; remove.className = "danger"; remove.textContent = t("delete"); remove.addEventListener("click", () => removeExpense(expense.expense_id, expense.recipient));
     actions.append(edit, remove);
   });
-  if (!expenses.length) { const row = body.insertRow(); const cell = row.insertCell(); cell.colSpan = 6; cell.textContent = "In diesem Zeitraum gibt es keine Ausgaben."; }
+  if (!expenses.length) { const row = body.insertRow(); const cell = row.insertCell(); cell.colSpan = 6; cell.textContent = t("no-expenses-period"); }
   wrapper.append(table); return wrapper;
 }
 
@@ -529,7 +685,7 @@ async function editExpense(id) {
     const expense = await api(`/api/expenses/${id}`);
     await loadCategories();
     state.draftId = null; state.editingId = id; state.serviceTouched = true;
-    $("#entry-title").textContent = "Ausgabe bearbeiten";
+    $("#entry-title").textContent = t("edit-expense");
     $("#recipient").value = expense.recipient; $("#service").value = expense.service;
     $("#expense-date").value = expense.date; $("#cost").value = expense.cost;
     $("#category-select").value = expense.category_id === null ? "null" : String(expense.category_id);
@@ -539,8 +695,8 @@ async function editExpense(id) {
 }
 
 async function removeExpense(id, recipient) {
-  if (!window.confirm(`Ausgabe bei „${recipient}“ vollständig löschen? Zugehöriges Bild wird ebenfalls entfernt.`)) return;
-  try { await api(`/api/expenses/${id}`, { method: "DELETE" }); await loadHistory(); await loadAnalytics(); showToast("Ausgabe gelöscht."); }
+  if (!window.confirm(t("delete-expense-confirm", recipient))) return;
+  try { await api(`/api/expenses/${id}`, { method: "DELETE" }); await loadHistory(); await loadAnalytics(); showToast(t("expense-deleted")); }
   catch (error) { showToast(error.message); }
 }
 
@@ -556,12 +712,12 @@ async function loadHistory() {
     const badge = document.createElement("small"); badge.className = "summary-meta";
     const dot = document.createElement("i"); dot.className = "color-dot"; dot.style.display = "inline-block";
     dot.style.background = expense.category_color || "#9CA3AF";
-    badge.append(dot, document.createTextNode(` ${expense.category_name || "Unkategorisiert"}`));
+    badge.append(dot, document.createTextNode(` ${expense.category_name || t("uncategorized")}`));
     info.append(title, detail, badge); const cost = document.createElement("strong"); cost.className = "receipt-total"; cost.textContent = euro.format(expense.cost); top.append(info, cost); card.append(top);
-    if (expense.image_available) { const image = document.createElement("img"); image.className = "receipt-image"; image.src = `/api/expenses/${expense.expense_id}/image`; image.alt = `Belegbild ${expense.recipient}`; image.loading = "lazy"; image.style.cssText = "max-width:120px;max-height:150px;object-fit:contain;margin-top:12px;border-radius:8px"; card.append(image); }
+    if (expense.image_available) { const image = document.createElement("img"); image.className = "receipt-image"; image.src = `/api/expenses/${expense.expense_id}/image`; image.alt = t("receipt-image-alt", expense.recipient); image.loading = "lazy"; image.style.cssText = "max-width:120px;max-height:150px;object-fit:contain;margin-top:12px;border-radius:8px"; card.append(image); }
     const actions = document.createElement("div"); actions.className = "button-row";
-    const edit = document.createElement("button"); edit.type = "button"; edit.className = "secondary"; edit.textContent = "Bearbeiten"; edit.addEventListener("click", () => editExpense(expense.expense_id));
-    const remove = document.createElement("button"); remove.type = "button"; remove.className = "secondary danger"; remove.textContent = "Löschen"; remove.addEventListener("click", () => removeExpense(expense.expense_id, expense.recipient));
+    const edit = document.createElement("button"); edit.type = "button"; edit.className = "secondary"; edit.textContent = t("edit"); edit.addEventListener("click", () => editExpense(expense.expense_id));
+    const remove = document.createElement("button"); remove.type = "button"; remove.className = "secondary danger"; remove.textContent = t("delete"); remove.addEventListener("click", () => removeExpense(expense.expense_id, expense.recipient));
     actions.append(edit, remove); card.append(actions); target.append(card);
   });
 }
@@ -569,17 +725,17 @@ async function loadHistory() {
 $("#export-database").addEventListener("click", async () => {
   try {
     const response = await fetch("/api/database/export");
-    if (!response.ok) throw new Error("Datenbankexport fehlgeschlagen.");
+    if (!response.ok) throw new Error(t("database-export-error"));
     const link = document.createElement("a"); link.href = URL.createObjectURL(await response.blob());
-    link.download = `ausgaben-${new Date().toISOString().slice(0, 10)}.sqlite3`; link.click(); URL.revokeObjectURL(link.href);
-    setStatus("#database-status", "Datenbank wurde exportiert.");
+    link.download = t("database-file-name", new Date().toISOString().slice(0, 10)); link.click(); URL.revokeObjectURL(link.href);
+    setStatus("#database-status", t("database-exported"));
   } catch (error) { setStatus("#database-status", error.message); }
 });
 $("#database-file").addEventListener("change", async (event) => {
   const file = event.target.files[0]; if (!file) return;
-  if (!window.confirm("Die aktuelle Datenbank wird ersetzt; vorher wird ein Backup erstellt. Fortfahren?")) { event.target.value = ""; return; }
+  if (!window.confirm(t("database-import-confirm"))) { event.target.value = ""; return; }
   const form = new FormData(); form.append("file", file);
-  try { await api("/api/database/import", { method: "POST", body: form }); setStatus("#database-status", "Datenbank importiert."); await loadCategories(); await loadHistory(); await loadAnalytics(); }
+  try { await api("/api/database/import", { method: "POST", body: form }); setStatus("#database-status", t("database-imported")); await loadCategories(); await loadHistory(); await loadAnalytics(); }
   catch (error) { setStatus("#database-status", error.message); }
   finally { event.target.value = ""; }
 });

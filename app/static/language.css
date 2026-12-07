@@ -1,0 +1,115 @@
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.language-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 0;
+}
+
+.brand-mark {
+  margin-left: auto;
+}
+
+.language-button {
+  display: flex;
+  min-width: 62px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 2px solid #cbd8cf;
+  border-radius: 10px;
+  background: #fff;
+  color: #16382e;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+
+.language-button:hover {
+  border-color: #176b53;
+  background: #f0f7f2;
+  transform: translateY(-1px);
+}
+
+.language-button[aria-pressed="true"] {
+  border-color: #176b53;
+  background: #e7f2eb;
+  box-shadow: 0 0 0 2px #176b5333;
+}
+
+.language-button:focus-visible {
+  outline: 3px solid #176b5370;
+  outline-offset: 3px;
+}
+
+.language-flag {
+  display: block;
+  width: 28px;
+  height: 19px;
+  flex: 0 0 28px;
+  overflow: hidden;
+  border: 1px solid #0003;
+  border-radius: 2px;
+  box-shadow: 0 1px 2px #0002;
+}
+
+.flag-de {
+  background: linear-gradient(to bottom, #000 0 33.333%, #dd0000 33.333% 66.667%, #ffce00 66.667% 100%);
+}
+
+.flag-uk {
+  background:
+    linear-gradient(90deg, transparent 40%, #fff 40% 60%, transparent 60%),
+    linear-gradient(transparent 34%, #fff 34% 66%, transparent 66%),
+    linear-gradient(32deg, transparent 42%, #fff 42% 47%, #c8102e 47% 53%, #fff 53% 58%, transparent 58%),
+    linear-gradient(-32deg, transparent 42%, #fff 42% 47%, #c8102e 47% 53%, #fff 53% 58%, transparent 58%),
+    linear-gradient(90deg, transparent 45%, #c8102e 45% 55%, transparent 55%),
+    linear-gradient(transparent 40%, #c8102e 40% 60%, transparent 60%),
+    #012169;
+}
+
+@media (max-width: 420px) {
+  .topbar {
+    gap: 8px;
+  }
+
+  .topbar > div:first-child {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .topbar h1 {
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
+
+  .brand-mark {
+    font-size: 24px;
+  }
+
+  .language-picker {
+    gap: 5px;
+  }
+
+  .language-button {
+    min-width: 52px;
+    min-height: 42px;
+    gap: 4px;
+    padding: 5px 6px;
+  }
+
+  .language-flag {
+    width: 24px;
+    height: 16px;
+    flex-basis: 24px;
+  }
+}

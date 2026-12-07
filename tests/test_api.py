@@ -590,3 +590,21 @@ def test_multiple_image_and_pdf_uploads_reach_receipt_analyzer(monkeypatch, sett
         ])
     assert response.status_code == 200
     assert captured == [(b"image-data", "image/jpeg"), (b"pdf-data", "application/pdf")]
+
+
+def test_language_switcher_is_visible_accessible_and_persistent(monkeypatch, settings):
+    configure(monkeypatch, settings)
+    with TestClient(main.app) as client:
+        page = client.get("/").text
+        script = client.get("/static/tracker.js?v=3").text
+        stylesheet = client.get("/static/language.css?v=1").text
+
+    assert page.index('class="brand-mark"') < page.index('class="language-picker"')
+    assert 'data-language="de"' in page and 'data-language="en"' in page
+    assert 'class="language-flag flag-de"' in page and 'class="language-flag flag-uk"' in page
+    assert 'aria-pressed="true"' in page and 'aria-pressed="false"' in page
+    assert "Expense Compass" in script and "Payment recipient" in script
+    assert 'localStorage.setItem("receipt-language", language)' in script
+    assert "document.documentElement.lang = language" in script
+    assert ".language-button[aria-pressed=\"true\"]" in stylesheet
+    assert ".flag-de" in stylesheet and ".flag-uk" in stylesheet
